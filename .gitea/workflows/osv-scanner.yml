@@ -1,0 +1,12 @@
+name: OSV-Scanner PR Scan
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  osv-scanner:
+    uses: actions/actions-workflows/.gitea/workflows/osv-scanner-pr.yaml@main
+    with:
+      base-ref: ${{ gitea.event.pull_request.base.ref }}
+      head-sha: ${{ gitea.event.pull_request.head.sha }}
