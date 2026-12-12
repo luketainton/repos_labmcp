@@ -77,6 +77,10 @@ async def call_operation(
 
     values = dict(path_params or {})
     required = _path_parameter_names(operation.path)
+    # Gitea's workflow-run route uses `{run}`, while clients commonly expose
+    # and send this identifier as `run_id` (including older Gitea Swagger).
+    if operation_name == "GetWorkflowRun" and "run_id" in values and "run" in required:
+        values["run"] = values.pop("run_id")
     if set(values) != required:
         raise ValueError(
             f"{operation_name} requires path_params {sorted(required)}, got {sorted(values)}."

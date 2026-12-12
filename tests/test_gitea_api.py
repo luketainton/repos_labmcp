@@ -121,6 +121,42 @@ async def test_call_operation_validates_and_encodes_path_parameters(
 
 
 @pytest.mark.asyncio
+async def test_get_workflow_run_accepts_run_id_path_parameter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = FakeClient()
+    operations = parse_operations(
+        {
+            "paths": {
+                "/repos/{owner}/{repo}/actions/runs/{run}": {
+                    "get": {"operationId": "GetWorkflowRun"}
+                }
+            }
+        }
+    )
+
+    async def get_operations(_client):
+        return operations
+
+    monkeypatch.setattr("labmcp.gitea_api._get_operations", get_operations)
+
+    result = await call_operation(
+        client,
+        "GetWorkflowRun",
+        path_params={"owner": "alice", "repo": "notes", "run_id": "42"},
+    )
+
+    assert result == {"ok": True}
+    assert client.calls == [
+        (
+            "GET",
+            "/api/v1/repos/alice/notes/actions/runs/42",
+            {"params": None, "json": None, "data": None},
+        )
+    ]
+
+
+@pytest.mark.asyncio
 async def test_call_operation_rejects_an_unknown_operation(monkeypatch: pytest.MonkeyPatch) -> None:
     client = FakeClient()
 
