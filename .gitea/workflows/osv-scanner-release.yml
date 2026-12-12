@@ -1,0 +1,10 @@
+name: OSV-Scanner Release Scan
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  osv-scan:
+    uses: actions/actions-workflows/.gitea/workflows/osv-scanner-full.yaml@main
