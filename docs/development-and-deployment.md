@@ -14,7 +14,7 @@ The default transport is stdio, which works with MCP clients that launch local s
 
 Network transports listen on `127.0.0.1` by default. Set `MCP_HOST` to the intended interface address or use `MCP_HOST=0.0.0.0` to listen on all IPv4 interfaces.
 
-Gitea tokens and Pocket ID API keys should be supplied through secrets or environment variables, never committed to the repository. Pocket ID's API key can be created under `/settings/admin/api-keys`.
+Gitea tokens and Pocket ID API keys should be supplied through secrets or environment variables, never committed to the repository. In Pocket ID v3, create a scoped key under My account → Developers → API keys.
 
 ## CI and code quality
 

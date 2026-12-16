@@ -263,7 +263,7 @@ async def pocket_id_openid_configuration() -> dict[str, Any]:
 
 
 async def pocket_id_health() -> Any:
-    """Check Pocket ID health using POCKET_ID_HEALTH_PATH (default: /api/health)."""
+    """Check Pocket ID health using POCKET_ID_HEALTH_PATH (default: /healthz)."""
     settings = get_settings()
     return await pocket_id_client(settings).request("GET", settings.pocket_id_health_path)
 

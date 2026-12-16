@@ -51,6 +51,10 @@ Action1 tools authenticate with API credentials. Configure both `ACTION1_CLIENT_
 
 Pocket ID API requests use the documented `X-API-KEY` header. OIDC discovery and health checks do not require a key. Each supported JSON/form endpoint is exposed as its own tool, including user, group, OIDC client, API key, custom claim, SCIM, and administrative operations. Binary image upload/download endpoints are excluded because they need an MCP attachment interface.
 
+The Pocket ID catalogue targets v3. Most tool names remain unchanged; administrative calls now use `/api/admin/*` and self-service tools still use the account routes. `pocket_id_get_client_api_access` now lists the APIs a client may access. Use `pocket_id_update_client_access_for_api` or `pocket_id_remove_client_access_for_api` instead of the old bulk update, specifying both the API `id` and `clientId`. The legacy `pocket_id_get_client_metadata` is no longer exposed. `pocket_id_exchange_one_time_access_token` takes a JSON body with a `token` field instead of a path argument. Use `clientIds` in the JSON body for `pocket_id_update_allowed_oidc_clients`.
+
+Set `POCKET_ID_URL` to the Pocket ID origin, without an `/api` suffix. Verify that the configured v3 API key has the permissions for the tools you use, such as Users · Read to list users. The default `POCKET_ID_HEALTH_PATH` is `/healthz`; remove or update any deployment override still pointing to `/api/health`. After deploying, refresh the tool list in any client that caches it.
+
 Gitea's tools are generated from `<GITEA_URL>/swagger.v1.json` and cached when the server first serves tool discovery. This exposes the documented non-binary operations for the running Gitea version as individual `gitea_*` tools. Restart labmcp after a Gitea upgrade to rebuild the catalogue. The Gitea token is supplied using Gitea's `Authorization: token ...` scheme.
 
 n8n's tools are generated from `<N8N_URL><N8N_API_PATH>/openapi.yml` (default path: `/api/v1`) and cached when the server first serves tool discovery. The n8n API key is supplied using the `X-N8N-API-KEY` header. Operations accept `path_params`, `query`, and either `body` or `form` arguments.

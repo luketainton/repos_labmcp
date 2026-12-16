@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     gitea_token: SecretStr | None = None
     pocket_id_url: str | None = None
     pocket_id_token: SecretStr | None = None
-    pocket_id_health_path: str = "/api/health"
+    pocket_id_health_path: str = "/healthz"
     n8n_url: str | None = None
     n8n_api_key: SecretStr | None = None
     n8n_api_path: str = "/api/v1"
