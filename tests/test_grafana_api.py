@@ -145,3 +145,45 @@ def test_dedicated_grafana_route_is_opt_in_and_authenticated():
 def test_grafana_url_disallows_query_or_fragment(suffix):
     with pytest.raises(ValueError, match="without credentials"):
         grafana_api.GrafanaToolProvider(settings(grafana_url=f"https://grafana.example/{suffix}"))
+
+
+def test_grafana_oauth_discovery_follows_advertised_urls(monkeypatch):
+    from urllib.parse import urlsplit
+
+    from fastmcp.server.auth.oauth_proxy import OAuthProxy
+    from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
+    from key_value.aio.stores.memory import MemoryStore
+
+    upstream = "https://id.example.com"
+
+    def auth_provider(configured):
+        return OAuthProxy(
+            upstream_authorization_endpoint="https://id.example.com/authorize",
+            upstream_token_endpoint=f"{upstream}/token",
+            upstream_client_id="labmcp",
+            token_verifier=StaticTokenVerifier({}),
+            base_url=configured.mcp_auth_base_url.rstrip("/"),
+            jwt_signing_key=token_urlsafe(48),
+            client_storage=MemoryStore(),
+        )
+
+    monkeypatch.setattr(server, "create_auth_provider", auth_provider)
+    app = server.create_network_app(settings(mcp_auth_mode="oidc_proxy"))
+    with TestClient(app) as client:
+        challenge = client.get("/grafana/")
+        assert challenge.status_code == 401
+        resource_url = (
+            challenge.headers["WWW-Authenticate"].split('resource_metadata="')[1].split('"')[0]
+        )
+        resource = client.get(urlsplit(resource_url).path)
+        assert resource.status_code == 200
+        assert resource.json()["resource"] == "https://mcp.example.com/grafana/"
+        [issuer] = resource.json()["authorization_servers"]
+        metadata = client.get(f"/.well-known/oauth-authorization-server{urlsplit(issuer).path}")
+        assert metadata.status_code == 200
+        assert metadata.json()["issuer"] == issuer
+        assert (
+            metadata.json()["authorization_endpoint"] == "https://mcp.example.com/grafana/authorize"
+        )
+        assert urlsplit(metadata.json()["token_endpoint"]).path == "/grafana/token"
+        assert client.get("/grafana/").status_code == 401

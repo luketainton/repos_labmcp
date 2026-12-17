@@ -204,8 +204,18 @@ def create_network_app(settings: Settings) -> Starlette:
         for path, service in SERVICE_PATHS.items()
     )
     # Keep Grafana's write tools off the legacy aggregate catalogue.
+    discovery_routes: list[Route] = []
     if _grafana_enabled(settings):
-        mounted_apps.append(("grafana", create_mcp(_path_settings(settings, "grafana"), "grafana")))
+        grafana = create_mcp(_path_settings(settings, "grafana"), "grafana")
+        mounted_apps.append(("grafana", grafana))
+        if grafana.auth is not None:
+            # RFC 9728 / 8414 discovery uses origin-root paths even for a
+            # mounted resource. Keep all auth and MCP handlers on the mount.
+            discovery_routes.extend(
+                route
+                for route in grafana.auth.get_well_known_routes("/")
+                if route.path.rstrip("/").endswith("/grafana")
+            )
     http_apps = [
         (path, app.http_app(path="/", transport=settings.mcp_transport))
         for path, app in mounted_apps
@@ -222,7 +232,9 @@ def create_network_app(settings: Settings) -> Starlette:
         return PlainTextResponse("ok")
 
     routes = [Mount(f"/{path}", app=app) for path, app in http_apps]
-    return Starlette(routes=[*routes, Route("/healthz", health)], lifespan=lifespan)
+    return Starlette(
+        routes=[*discovery_routes, *routes, Route("/healthz", health)], lifespan=lifespan
+    )
 
 
 async def gitea_list_repositories(
