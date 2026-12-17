@@ -10,7 +10,7 @@ uv sync --dev
 uv run labmcp
 ```
 
-The default transport is stdio, which works with MCP clients that launch local servers. For a network endpoint, set `MCP_TRANSPORT=http`, then configure `MCP_HOST` and `MCP_PORT`. One network process exposes the legacy full catalogue at `/mcp` and smaller per-application catalogues at `/gitea`, `/pocketid`, `/n8n`, `/meraki`, `/pangolin`, `/freeitsm`, `/shlink`, `/action1`, and `/pushover`. Connect ChatGPT or Codex to the application path you need.
+The default transport is stdio, which works with MCP clients that launch local servers. For a network endpoint, set `MCP_TRANSPORT=http`, then configure `MCP_HOST` and `MCP_PORT`. One network process exposes the legacy full catalogue at `/mcp` and smaller per-application catalogues at `/gitea`, `/pocketid`, `/n8n`, `/meraki`, `/pangolin`, `/freeitsm`, `/shlink`, `/action1`, and `/pushover`. Connect ChatGPT or Codex to the application path you need. The optional [Grafana endpoint](services.md#grafana-optional) calls the Grafana HTTP API directly.
 
 Network transports listen on `127.0.0.1` by default. Set `MCP_HOST` to the intended interface address or use `MCP_HOST=0.0.0.0` to listen on all IPv4 interfaces.
 

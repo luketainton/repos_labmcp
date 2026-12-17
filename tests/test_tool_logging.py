@@ -55,12 +55,11 @@ async def test_tool_call_error_is_logged_as_output(monkeypatch, caplog):
 
 
 @pytest.mark.asyncio
-async def test_pushover_tool_call_contents_are_redacted(monkeypatch, caplog):
+@pytest.mark.parametrize("tool", ["pushover_send_notification", "grafana_query_loki_logs"])
+async def test_private_tool_call_contents_are_redacted(monkeypatch, caplog, tool):
     monkeypatch.setattr("labmcp.tool_logging.get_access_token", lambda: None)
     context = MiddlewareContext(
-        message=SimpleNamespace(
-            name="pushover_send_notification", arguments={"message": "confidential"}
-        ),
+        message=SimpleNamespace(name=tool, arguments={"message": "confidential"}),
         method="tools/call",
     )
 
@@ -71,7 +70,7 @@ async def test_pushover_tool_call_contents_are_redacted(monkeypatch, caplog):
         await ToolCallLoggingMiddleware().on_call_tool(context, call_next)
 
     assert (
-        caplog.messages[-1] == 'user="anonymous" tool="pushover_send_notification" '
+        caplog.messages[-1] == f'user="anonymous" tool="{tool}" '
         'params="{\\"redacted\\":true}" output="{\\"redacted\\":true}"'
     )
 

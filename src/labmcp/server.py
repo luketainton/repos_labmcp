@@ -29,6 +29,7 @@ from .clients import (
 from .config import Settings, get_settings
 from .gitea_api import GiteaOperationProvider
 from .freeitsm_api import FreeITSMOperationProvider
+from .grafana_api import GrafanaToolProvider
 from .meraki_api import MerakiOperationProvider
 from .n8n_api import N8NOperationProvider
 from .pangolin_api import PangolinOperationProvider
@@ -73,7 +74,14 @@ def _path_settings(settings: Settings, path: str) -> Settings:
     return settings.model_copy(update=update)
 
 
+def _grafana_enabled(settings: Settings) -> bool:
+    token = settings.grafana_service_account_token
+    return settings.grafana_url is not None and token is not None and bool(token.get_secret_value())
+
+
 def _providers_for(service: str, settings: Settings) -> list[Any]:
+    if service == "grafana":
+        return [GrafanaToolProvider(settings)] if _grafana_enabled(settings) else []
     if service == "gitea":
         return [
             GiteaOperationProvider(
@@ -195,6 +203,9 @@ def create_network_app(settings: Settings) -> Starlette:
         (path, create_mcp(_path_settings(settings, path), service))
         for path, service in SERVICE_PATHS.items()
     )
+    # Keep Grafana's write tools off the legacy aggregate catalogue.
+    if _grafana_enabled(settings):
+        mounted_apps.append(("grafana", create_mcp(_path_settings(settings, "grafana"), "grafana")))
     http_apps = [
         (path, app.http_app(path="/", transport=settings.mcp_transport))
         for path, app in mounted_apps

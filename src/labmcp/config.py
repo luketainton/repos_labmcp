@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import AnyHttpUrl, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     action1_url: str | None = "https://app.action1.com/api/3.0"
     action1_client_id: str | None = None
     action1_client_secret: SecretStr | None = None
+    grafana_url: AnyHttpUrl | None = None
+    grafana_service_account_token: SecretStr | None = None
     http_timeout: float = 20.0
     mcp_transport: str = "stdio"
     mcp_host: str = "127.0.0.1"

@@ -20,7 +20,7 @@ class ToolCallLoggingMiddleware(Middleware):
         user = _user(context)
         tool = context.message.name
         params = context.message.arguments or {}
-        redact_contents = tool.startswith("pushover_")
+        redact_contents = tool.startswith(("pushover_", "grafana_"))
         try:
             result = await call_next(context)
         except Exception as error:
