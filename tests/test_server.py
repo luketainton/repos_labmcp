@@ -6,6 +6,8 @@ from starlette.testclient import TestClient
 from labmcp import server
 from labmcp.config import Settings
 
+OIDC_TEST_CREDENTIAL = "unit-test-credential"
+
 
 class FakeClient:
     def __init__(self, result=None):
@@ -114,6 +116,102 @@ def test_network_app_mounts_legacy_and_service_paths_with_path_audiences() -> No
     gitea_settings = server._path_settings(jwt_settings, "gitea")
     assert gitea_settings.mcp_auth_base_url == "https://mcp.example.com/gitea/"
     assert gitea_settings.mcp_auth_jwt_audience == "https://mcp.example.com/gitea/"
+
+
+def test_network_app_registers_path_aware_oidc_discovery_routes(monkeypatch) -> None:
+    from fastmcp.server.auth.oidc_proxy import OIDCConfiguration
+
+    def get_test_oidc_configuration(cls, _config_url, *, strict, timeout_seconds):
+        return cls.model_validate(
+            {
+                "issuer": "https://id.example.com",
+                "authorization_endpoint": "https://id.example.com/authorize",
+                "token_endpoint": "https://id.example.com/token",
+                "jwks_uri": "https://id.example.com/jwks",
+                "response_types_supported": ["code"],
+                "subject_types_supported": ["public"],
+                "id_token_signing_alg_values_supported": ["RS256"],
+            }
+        )
+
+    monkeypatch.setattr(
+        OIDCConfiguration,
+        "get_oidc_configuration",
+        classmethod(get_test_oidc_configuration),
+    )
+    settings = Settings(
+        mcp_transport="http",
+        mcp_auth_mode="oidc_proxy",
+        mcp_auth_base_url="https://mcp.example.com",
+        pocket_id_url="https://id.example.com",
+        mcp_auth_oidc_client_id="labmcp-test",
+        mcp_auth_oidc_client_secret=OIDC_TEST_CREDENTIAL,
+        mcp_auth_oidc_jwt_signing_key="stable-test-signing-key",
+    )
+
+    app = server.create_network_app(settings)
+    route_paths = [route.path for route in app.routes]
+
+    assert "/.well-known/oauth-authorization-server/gitea" in route_paths
+    assert "/.well-known/oauth-authorization-server/pocketid" in route_paths
+    assert "/.well-known/oauth-protected-resource/gitea/" in route_paths
+    assert "/.well-known/oauth-protected-resource/pocketid/" in route_paths
+    assert len(route_paths) == len(set(route_paths))
+
+    with TestClient(app) as client:
+        gitea_auth = client.get("/.well-known/oauth-authorization-server/gitea").json()
+        gitea_resource = client.get("/.well-known/oauth-protected-resource/gitea/").json()
+        pocket_id_auth = client.get("/.well-known/oauth-authorization-server/pocketid").json()
+        pocket_id_resource = client.get("/.well-known/oauth-protected-resource/pocketid/").json()
+
+    assert gitea_auth["issuer"] == "https://mcp.example.com/gitea"
+    assert gitea_auth["authorization_endpoint"].startswith("https://mcp.example.com/gitea/")
+    assert gitea_resource["resource"] == "https://mcp.example.com/gitea/"
+    assert gitea_resource["authorization_servers"] == ["https://mcp.example.com/gitea"]
+    assert pocket_id_auth["issuer"] == "https://mcp.example.com/pocketid"
+    assert pocket_id_auth["authorization_endpoint"].startswith("https://mcp.example.com/pocketid/")
+    assert pocket_id_resource["resource"] == "https://mcp.example.com/pocketid/"
+    assert pocket_id_resource["authorization_servers"] == ["https://mcp.example.com/pocketid"]
+
+
+def test_auth_discovery_routes_normalize_root_mounts(monkeypatch) -> None:
+    from fastmcp.server.auth.oidc_proxy import OIDCConfiguration
+
+    def get_test_oidc_configuration(cls, _config_url, *, strict, timeout_seconds):
+        return cls.model_validate(
+            {
+                "issuer": "https://id.example.com",
+                "authorization_endpoint": "https://id.example.com/authorize",
+                "token_endpoint": "https://id.example.com/token",
+                "jwks_uri": "https://id.example.com/jwks",
+                "response_types_supported": ["code"],
+                "subject_types_supported": ["public"],
+                "id_token_signing_alg_values_supported": ["RS256"],
+            }
+        )
+
+    monkeypatch.setattr(
+        OIDCConfiguration,
+        "get_oidc_configuration",
+        classmethod(get_test_oidc_configuration),
+    )
+    settings = Settings(
+        mcp_transport="http",
+        mcp_auth_mode="oidc_proxy",
+        mcp_auth_base_url="https://mcp.example.com",
+        pocket_id_url="https://id.example.com",
+        mcp_auth_oidc_client_id="labmcp-test",
+        mcp_auth_oidc_client_secret=OIDC_TEST_CREDENTIAL,
+        mcp_auth_oidc_jwt_signing_key="stable-test-signing-key",
+    )
+    root_app = server.create_mcp(settings)
+
+    root_route_paths = {route.path for route in server._auth_discovery_routes([("///", root_app)])}
+    unauthenticated_app = server.create_mcp(Settings(mcp_transport="http", mcp_auth_mode="none"))
+
+    assert "/.well-known/oauth-authorization-server" in root_route_paths
+    assert "/.well-known/oauth-protected-resource" in root_route_paths
+    assert server._auth_discovery_routes([("", unauthenticated_app)]) == []
 
 
 def test_health_endpoint_responds_without_credentials_in_jwt_mode() -> None:

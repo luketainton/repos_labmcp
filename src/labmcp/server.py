@@ -79,6 +79,28 @@ def _grafana_enabled(settings: Settings) -> bool:
     return settings.grafana_url is not None and token is not None and bool(token.get_secret_value())
 
 
+def _auth_discovery_routes(mounted_apps: list[tuple[str, FastMCP]]) -> list[Route]:
+    """Expose path-aware OAuth discovery routes at the origin root.
+
+    RFC 8414 inserts ``/.well-known/oauth-authorization-server`` between the
+    origin and an issuer's path. FastMCP's mounted MCP handlers live under
+    their mount prefix, so each authenticated mount also needs its generated
+    discovery routes registered on the outer application.
+    """
+    routes: list[Route] = []
+    for path, app in mounted_apps:
+        if app.auth is None:
+            continue
+        normalized_path = path.strip("/")
+        suffix = f"/{normalized_path}" if normalized_path else ""
+        routes.extend(
+            route
+            for route in app.auth.get_well_known_routes("/")
+            if route.path.rstrip("/").endswith(suffix)
+        )
+    return routes
+
+
 def _providers_for(service: str, settings: Settings) -> list[Any]:
     if service == "grafana":
         return [GrafanaToolProvider(settings)] if _grafana_enabled(settings) else []
@@ -204,18 +226,12 @@ def create_network_app(settings: Settings) -> Starlette:
         for path, service in SERVICE_PATHS.items()
     )
     # Keep Grafana's write tools off the legacy aggregate catalogue.
-    discovery_routes: list[Route] = []
     if _grafana_enabled(settings):
         grafana = create_mcp(_path_settings(settings, "grafana"), "grafana")
         mounted_apps.append(("grafana", grafana))
-        if grafana.auth is not None:
-            # RFC 9728 / 8414 discovery uses origin-root paths even for a
-            # mounted resource. Keep all auth and MCP handlers on the mount.
-            discovery_routes.extend(
-                route
-                for route in grafana.auth.get_well_known_routes("/")
-                if route.path.rstrip("/").endswith("/grafana")
-            )
+    # RFC 9728 / 8414 discovery uses origin-root paths even for mounted
+    # resources. Keep all auth and MCP handlers on their service mounts.
+    discovery_routes = _auth_discovery_routes(mounted_apps)
     http_apps = [
         (path, app.http_app(path="/", transport=settings.mcp_transport))
         for path, app in mounted_apps
